@@ -32,8 +32,8 @@ input{width:100%;padding:10px;border-radius:8px;border:2px solid #d9cbb0;font:in
 .plist li.used{text-decoration:line-through;opacity:.5}
 .none{opacity:.6}
 .play{display:grid;grid-template-columns:1.4fr 1fr;gap:20px}
-.stage{position:relative;background:#241c4a;border-radius:20px;min-height:480px;overflow:hidden;color:#fff6e8}
-.teams{display:flex;gap:8px;flex-wrap:wrap;padding:16px}
+.stage{position:relative;background:#241c4a;border-radius:20px;min-height:500px;overflow:hidden;color:#fff6e8}
+.teams{display:flex;gap:8px;flex-wrap:wrap;padding:16px;align-items:center}
 .slip{position:absolute;top:70px;left:50%;transform:translateX(-50%);width:320px;max-width:85%;min-height:110px;background:#fff;color:#1d1a2e;border-radius:12px;padding:18px;text-align:center;font-size:1.35rem;font-weight:700;box-shadow:0 8px 22px #0009;display:flex;align-items:center;justify-content:center;flex-direction:column}
 .slip.empty{background:transparent;box-shadow:none;color:#fff6e8;opacity:.6;font-weight:400;font-size:1rem}
 .slip small{display:block;font-size:.8rem;font-weight:400;opacity:.7;margin-top:8px}
@@ -41,15 +41,20 @@ input{width:100%;padding:10px;border-radius:8px;border:2px solid #d9cbb0;font:in
 .slip.reveal{animation:pop .35s ease-out}
 @keyframes rise{from{opacity:0;transform:translate(-50%,160px) scale(.4) rotate(-10deg)}to{opacity:1;transform:translate(-50%,0) scale(1) rotate(0)}}
 @keyframes pop{from{transform:translateX(-50%) scale(.85)}to{transform:translateX(-50%) scale(1)}}
-.scene{position:absolute;left:0;right:0;bottom:24px;display:flex;justify-content:center;align-items:flex-end;gap:24px}
-.kage svg{width:190px;display:block}
+.scene{position:absolute;left:0;right:0;bottom:20px;display:flex;justify-content:center;align-items:flex-end;gap:12px}
+.kage svg{width:230px;display:block}
+.hat svg{width:220px;display:block;margin-bottom:6px}
 .bob{animation:bob 2s ease-in-out infinite}
 .hop{animation:hop .35s ease-in-out 4}
 @keyframes bob{50%{transform:translateY(-8px)}}
-@keyframes hop{50%{transform:translateY(-28px) rotate(-4deg)}}
-.hat svg{width:240px;display:block}
+@keyframes hop{50%{transform:translateY(-22px) rotate(-3deg)}}
+.reach-arm{transform-box:view-box;transform-origin:154px 158px}
+.hop .reach-arm,.pulling-ninja .reach-arm{animation:reach 1.2s ease-in-out}
+@keyframes reach{0%,100%{transform:rotate(0)}50%{transform:rotate(-38deg)}}
+.sway{transform-box:fill-box;transform-origin:left center;animation:sway 1.6s ease-in-out infinite}
+@keyframes sway{50%{transform:rotate(-8deg)}}
 .timer{font-size:2.4rem;font-variant-numeric:tabular-nums;color:#f6b93b;text-align:center;margin:0;padding-top:8px;font-weight:700}
-.panel .card h2,.card h2{margin-top:0}
+.card h2{margin-top:0}
 .actions{display:flex;flex-direction:column;gap:10px;margin-top:12px}
 .stat{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px dashed #d9cbb0}
 table{width:100%;border-collapse:collapse;background:#fff6e8;border-radius:12px;overflow:hidden;margin-bottom:16px}
@@ -72,25 +77,42 @@ th{background:#f3e3c3}
 <main id="view"></main>
 
 <script>
-const KEY = 'charadeDojo.v1';
+const STORE_KEY = 'charadeDojo.v1';
+const SCRAMBLE_KEY = 'dojo-2026-scramble';
+const RECOVERY_KEY = 'sensei-override';
 const MAX_TEAMS = 2;
 const RESULT_LABEL = { got: 'Got it (+1)', missed: 'Missed (0)', pass: 'Passed (back in hat)' };
 
-const NINJA = `<svg viewBox="0 0 200 220" aria-hidden="true">
-  <path d="M55 125 Q100 105 145 125 L158 215 L42 215 Z" fill="#2d2a4a"/>
-  <path d="M52 124 Q100 146 148 124 L152 140 Q100 166 48 140 Z" fill="#e4475b"/>
-  <path d="M140 136 Q176 140 192 168 L186 178 Q168 152 136 146 Z" fill="#e4475b"/>
-  <circle cx="100" cy="86" r="44" fill="#ffe0bd"/>
-  <path d="M56 70 Q100 40 144 70 L144 82 Q100 62 56 82 Z" fill="#2d2a4a"/>
-  <path d="M144 72 Q170 62 184 80 Q164 78 144 84 Z" fill="#2d2a4a"/>
-  <ellipse cx="84" cy="92" rx="8" ry="11" fill="#1d1a2e"/>
-  <ellipse cx="116" cy="92" rx="8" ry="11" fill="#1d1a2e"/>
-  <circle cx="86" cy="88" r="3" fill="#fff"/>
-  <circle cx="118" cy="88" r="3" fill="#fff"/>
-  <path d="M90 114 Q100 122 110 114" stroke="#1d1a2e" stroke-width="3" fill="none" stroke-linecap="round"/>
-  <circle cx="72" cy="108" r="6" fill="#ff8fa3" opacity=".6"/>
-  <circle cx="128" cy="108" r="6" fill="#ff8fa3" opacity=".6"/>
-  <path d="M52 150 Q30 170 60 190" stroke="#2d2a4a" stroke-width="16" fill="none" stroke-linecap="round"/>
+const NINJA = `<svg viewBox="0 0 240 300" aria-hidden="true">
+  <path class="sway" d="M92 150 Q40 140 18 172 Q12 184 26 180 Q52 170 96 172 Z" fill="#e4475b"/>
+  <rect x="92" y="240" width="22" height="46" rx="8" fill="#2d2a4a"/>
+  <rect x="126" y="240" width="22" height="46" rx="8" fill="#2d2a4a"/>
+  <ellipse cx="100" cy="290" rx="16" ry="7" fill="#c0392b"/>
+  <ellipse cx="138" cy="290" rx="16" ry="7" fill="#c0392b"/>
+  <path d="M84 150 Q120 140 156 150 L164 250 Q120 262 76 250 Z" fill="#2d2a4a"/>
+  <path d="M80 200 Q120 210 160 196 L162 210 Q120 224 78 214 Z" fill="#f6b93b"/>
+  <path d="M86 158 Q66 190 70 224" stroke="#2d2a4a" stroke-width="18" fill="none" stroke-linecap="round"/>
+  <circle cx="70" cy="232" r="9" fill="#ffe0bd"/>
+  <circle cx="120" cy="104" r="52" fill="#ffe0bd"/>
+  <path d="M66 100 L50 60 L76 78 L80 40 L100 66 L116 34 L124 64 L146 36 L146 66 L168 46 L164 86 Q120 64 66 100 Z" fill="#1d1a2e"/>
+  <path d="M68 84 Q120 70 172 84 L172 96 Q120 82 68 96 Z" fill="#e4475b"/>
+  <path class="sway" d="M172 86 Q196 78 214 96 Q196 92 172 96 Z" fill="#e4475b"/>
+  <ellipse cx="98" cy="110" rx="9" ry="13" fill="#1d1a2e"/>
+  <ellipse cx="142" cy="110" rx="9" ry="13" fill="#1d1a2e"/>
+  <circle cx="101" cy="105" r="4" fill="#fff"/>
+  <circle cx="145" cy="105" r="4" fill="#fff"/>
+  <circle cx="95" cy="116" r="2" fill="#fff"/>
+  <circle cx="139" cy="116" r="2" fill="#fff"/>
+  <path d="M86 92 Q98 88 108 94" stroke="#1d1a2e" stroke-width="3" fill="none" stroke-linecap="round"/>
+  <path d="M132 94 Q142 88 154 92" stroke="#1d1a2e" stroke-width="3" fill="none" stroke-linecap="round"/>
+  <path d="M110 136 Q120 146 130 136" stroke="#1d1a2e" stroke-width="3" fill="none" stroke-linecap="round"/>
+  <ellipse cx="82" cy="128" rx="8" ry="5" fill="#ff8fa3" opacity=".6"/>
+  <ellipse cx="158" cy="128" rx="8" ry="5" fill="#ff8fa3" opacity=".6"/>
+  <path d="M86 150 Q120 164 156 150 L160 164 Q120 178 82 164 Z" fill="#e4475b"/>
+  <g class="reach-arm">
+    <path d="M154 158 Q190 170 196 200 Q198 214 186 216" stroke="#2d2a4a" stroke-width="18" fill="none" stroke-linecap="round"/>
+    <circle cx="186" cy="222" r="9" fill="#ffe0bd"/>
+  </g>
 </svg>`;
 
 const HAT = `<svg viewBox="0 0 240 130" aria-hidden="true">
@@ -100,20 +122,41 @@ const HAT = `<svg viewBox="0 0 240 130" aria-hidden="true">
   <rect x="58" y="92" width="124" height="28" rx="8" fill="#c0392b"/>
 </svg>`;
 
+// ---------- storage (light scramble so DevTools doesn't show prompts as plain text) ----------
+function xorBytes(bytes) {
+  const k = new TextEncoder().encode(SCRAMBLE_KEY);
+  const out = new Uint8Array(bytes.length);
+  for (let i = 0; i < bytes.length; i++) out[i] = bytes[i] ^ k[i % k.length];
+  return out;
+}
+function scramble(obj) {
+  const bytes = xorBytes(new TextEncoder().encode(JSON.stringify(obj)));
+  let bin = '';
+  for (const b of bytes) bin += String.fromCharCode(b);
+  return 'x1:' + btoa(bin);
+}
+function unscramble(raw) {
+  if (!raw) return null;
+  if (!raw.startsWith('x1:')) return JSON.parse(raw); // older plain-text saves
+  const bin = atob(raw.slice(3));
+  const bytes = Uint8Array.from(bin, c => c.charCodeAt(0));
+  return JSON.parse(new TextDecoder().decode(xorBytes(bytes)));
+}
+
 // ---------- state ----------
-const blank = () => ({ teams: [], scores: {}, picks: {}, rounds: {}, log: [], current: null });
+const blank = () => ({ teams: [], scores: {}, picks: {}, rounds: {}, log: [], current: null, actor: null });
 let state = load();
-let ui = { tab: 'play', unlocked: {}, actor: null };
+let ui = { tab: 'play', unlocked: {} };
 let tickHandle = null;
 
 function load() {
   try {
-    const s = JSON.parse(localStorage.getItem(KEY));
+    const s = unscramble(localStorage.getItem(STORE_KEY));
     if (s && Array.isArray(s.teams)) return s;
   } catch (e) {}
   return blank();
 }
-function save() { localStorage.setItem(KEY, JSON.stringify(state)); }
+function save() { localStorage.setItem(STORE_KEY, scramble(state)); }
 
 // ---------- helpers ----------
 const uid = () => Math.random().toString(36).slice(2, 10);
@@ -143,7 +186,7 @@ function setTab(tab) { ui.tab = tab; render(); }
 function newGame() {
   if (!confirm('Start a brand new game? This clears all teams, prompts and scores.')) return;
   state = blank();
-  ui = { tab: 'play', unlocked: {}, actor: null };
+  ui = { tab: 'play', unlocked: {} };
   save(); render();
 }
 
@@ -152,6 +195,7 @@ function createTeam() {
   const name = val('new-name').trim();
   const pw = val('new-pw');
   if (!name || !pw) return alert('Enter a team name and a password.');
+  if (pw === RECOVERY_KEY) return alert('Pick a different password.');
   if (state.teams.length >= MAX_TEAMS) return;
   if (state.teams.some(t => t.name.toLowerCase() === name.toLowerCase())) return alert('That team name is already taken.');
   const t = { id: uid(), name, hash: hash(pw), prompts: [] };
@@ -162,7 +206,17 @@ function createTeam() {
 
 function unlock(id) {
   const t = teamById(id);
-  if (hash(val('pw-' + id)) === t.hash) {
+  const entered = val('pw-' + id);
+  if (entered === RECOVERY_KEY) {
+    const np = window.prompt(`Recovery for "${t.name}". Type a new password for this team:`);
+    if (!np || !np.trim()) return;
+    if (np === RECOVERY_KEY) return alert('Pick a different password.');
+    t.hash = hash(np.trim());
+    ui.unlocked[id] = true;
+    save(); render();
+    return;
+  }
+  if (hash(entered) === t.hash) {
     ui.unlocked[id] = true;
     render();
   } else {
@@ -208,7 +262,7 @@ function setupView() {
     }
     if (!ui.unlocked[t.id]) {
       html += `<div class="card"><h2>${esc(t.name)}</h2>
-        <p>${t.prompts.length} prompt(s) saved. Enter the password to see and add prompts.</p>
+        <p>${t.prompts.length} prompt(s) saved. Enter the team password to see and add prompts.</p>
         <label for="pw-${t.id}">Password</label>
         <input id="pw-${t.id}" type="password" onkeydown="if(event.key==='Enter')unlock('${t.id}')">
         <div class="actions"><button onclick="unlock('${t.id}')">Unlock</button></div></div>`;
@@ -234,13 +288,13 @@ function setupView() {
 // ---------- play ----------
 function setActor(id) {
   if (state.current) return;
-  ui.actor = id;
-  render();
+  state.actor = id;
+  save(); render();
 }
 
 function pull() {
   if (state.current) return;
-  const actor = teamById(ui.actor);
+  const actor = teamById(state.actor);
   const pool = poolFor(actor.id);
   if (!pool.length) return;
   const p = pool[Math.floor(Math.random() * pool.length)];
@@ -271,6 +325,9 @@ function result(kind) {
   }
   state.log.unshift({ actor: actor.name, owner: owner.name, text: c.text, result: kind, seconds: secs });
   state.current = null;
+  // Hand the laptop to the other team next. The same team can still be picked again.
+  const other = state.teams.find(t => t.id !== c.actor);
+  if (other) state.actor = other.id;
   save(); render();
 }
 
@@ -278,8 +335,8 @@ function playView() {
   if (state.teams.length < MAX_TEAMS) {
     return `<div class="notice"><h2>Not quite ready</h2><p>Both teams need to set up first. Head to the Setup tab.</p></div>`;
   }
-  if (!ui.actor || !teamById(ui.actor)) ui.actor = state.teams[0].id;
-  const actor = teamById(ui.actor);
+  if (!state.actor || !teamById(state.actor)) state.actor = state.teams[0].id;
+  const actor = teamById(state.actor);
   const cur = state.current;
   const pool = poolFor(actor.id);
   const otherNames = state.teams.filter(t => t.id !== actor.id).map(t => esc(t.name)).join(', ');
@@ -320,7 +377,7 @@ function playView() {
   return `<div class="play">
     <div>
       <div class="stage">
-        <div class="teams"><span style="align-self:center;margin-right:6px">Acting team:</span>${teamButtons}</div>
+        <div class="teams"><span style="margin-right:6px">Acting team:</span>${teamButtons}</div>
         ${slip}
         <div class="scene">
           <div class="kage ${ninjaClass}">${NINJA}</div>
