@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kage-Sensei's Charade Dojo</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#1d1a2e;background:radial-gradient(circle at 50% 0%,#4b3a8f 0%,#17112e 70%)}
+header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;padding:16px 28px;color:#fff6e8}
+header h1{margin:0;font-size:1.4rem;letter-spacing:.5px}
+nav{display:flex;gap:8px;flex-wrap:wrap}
+main{max-width:1100px;margin:0 auto;padding:0 20px 40px}
+button{font:inherit;border:0;border-radius:10px;padding:10px 16px;background:#f6b93b;color:#1d1a2e;font-weight:700;cursor:pointer}
+button:disabled{opacity:.45;cursor:not-allowed}
+button.secondary{background:#2bb3a3;color:#fff}
+button.danger{background:#e4475b;color:#fff}
+button.ghost{background:transparent;color:#fff6e8;border:2px solid #fff6e8}
+button.on{background:#e4475b;color:#fff}
+button.big{font-size:1.15rem;padding:14px 24px}
+button.x{background:none;color:#e4475b;padding:2px 6px}
+.card{background:#fff6e8;border-radius:16px;padding:20px;box-shadow:0 8px 24px #0006;margin-bottom:16px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.dim{opacity:.6}
+.hint{color:#fff6e8;opacity:.85;margin-top:0}
+label{display:block;font-weight:600;margin:10px 0 4px}
+input{width:100%;padding:10px;border-radius:8px;border:2px solid #d9cbb0;font:inherit}
+.row{display:flex;gap:8px;margin-top:8px}
+.row input{flex:1}
+.plist{list-style:none;padding:0;margin:12px 0}
+.plist li{display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px dashed #d9cbb0}
+.plist li.used{text-decoration:line-through;opacity:.5}
+.none{opacity:.6}
+.play{display:grid;grid-template-columns:1.4fr 1fr;gap:20px}
+.stage{position:relative;background:#241c4a;border-radius:20px;min-height:480px;overflow:hidden;color:#fff6e8}
+.teams{display:flex;gap:8px;flex-wrap:wrap;padding:16px}
+.slip{position:absolute;top:70px;left:50%;transform:translateX(-50%);width:320px;max-width:85%;min-height:110px;background:#fff;color:#1d1a2e;border-radius:12px;padding:18px;text-align:center;font-size:1.35rem;font-weight:700;box-shadow:0 8px 22px #0009;display:flex;align-items:center;justify-content:center;flex-direction:column}
+.slip.empty{background:transparent;box-shadow:none;color:#fff6e8;opacity:.6;font-weight:400;font-size:1rem}
+.slip small{display:block;font-size:.8rem;font-weight:400;opacity:.7;margin-top:8px}
+.slip.pulling{animation:rise 1.2s ease-out forwards}
+.slip.reveal{animation:pop .35s ease-out}
+@keyframes rise{from{opacity:0;transform:translate(-50%,160px) scale(.4) rotate(-10deg)}to{opacity:1;transform:translate(-50%,0) scale(1) rotate(0)}}
+@keyframes pop{from{transform:translateX(-50%) scale(.85)}to{transform:translateX(-50%) scale(1)}}
+.scene{position:absolute;left:0;right:0;bottom:24px;display:flex;justify-content:center;align-items:flex-end;gap:24px}
+.kage svg{width:190px;display:block}
+.bob{animation:bob 2s ease-in-out infinite}
+.hop{animation:hop .35s ease-in-out 4}
+@keyframes bob{50%{transform:translateY(-8px)}}
+@keyframes hop{50%{transform:translateY(-28px) rotate(-4deg)}}
+.hat svg{width:240px;display:block}
+.timer{font-size:2.4rem;font-variant-numeric:tabular-nums;color:#f6b93b;text-align:center;margin:0;padding-top:8px;font-weight:700}
+.panel .card h2,.card h2{margin-top:0}
+.actions{display:flex;flex-direction:column;gap:10px;margin-top:12px}
+.stat{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px dashed #d9cbb0}
+table{width:100%;border-collapse:collapse;background:#fff6e8;border-radius:12px;overflow:hidden;margin-bottom:16px}
+th,td{padding:10px 12px;text-align:left;border-bottom:1px solid #eadcc2}
+th{background:#f3e3c3}
+.notice{background:#fff6e8;border-radius:12px;padding:16px;margin-bottom:16px}
+@media (max-width:820px){.grid,.play{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Kage-Sensei's Charade Dojo</h1>
+  <nav>
+    <button data-tab="play" onclick="setTab('play')">Play</button>
+    <button data-tab="setup" onclick="setTab('setup')">Setup</button>
+    <button data-tab="scores" onclick="setTab('scores')">Scores</button>
+    <button class="ghost" onclick="newGame()">New Game</button>
+  </nav>
+</header>
+<main id="view"></main>
+
+<script>
+const KEY = 'charadeDojo.v1';
+const MAX_TEAMS = 2;
+const RESULT_LABEL = { got: 'Got it (+1)', missed: 'Missed (0)', pass: 'Passed (back in hat)' };
+
+const NINJA = `<svg viewBox="0 0 200 220" aria-hidden="true">
+  <path d="M55 125 Q100 105 145 125 L158 215 L42 215 Z" fill="#2d2a4a"/>
+  <path d="M52 124 Q100 146 148 124 L152 140 Q100 166 48 140 Z" fill="#e4475b"/>
+  <path d="M140 136 Q176 140 192 168 L186 178 Q168 152 136 146 Z" fill="#e4475b"/>
+  <circle cx="100" cy="86" r="44" fill="#ffe0bd"/>
+  <path d="M56 70 Q100 40 144 70 L144 82 Q100 62 56 82 Z" fill="#2d2a4a"/>
+  <path d="M144 72 Q170 62 184 80 Q164 78 144 84 Z" fill="#2d2a4a"/>
+  <ellipse cx="84" cy="92" rx="8" ry="11" fill="#1d1a2e"/>
+  <ellipse cx="116" cy="92" rx="8" ry="11" fill="#1d1a2e"/>
+  <circle cx="86" cy="88" r="3" fill="#fff"/>
+  <circle cx="118" cy="88" r="3" fill="#fff"/>
+  <path d="M90 114 Q100 122 110 114" stroke="#1d1a2e" stroke-width="3" fill="none" stroke-linecap="round"/>
+  <circle cx="72" cy="108" r="6" fill="#ff8fa3" opacity=".6"/>
+  <circle cx="128" cy="108" r="6" fill="#ff8fa3" opacity=".6"/>
+  <path d="M52 150 Q30 170 60 190" stroke="#2d2a4a" stroke-width="16" fill="none" stroke-linecap="round"/>
+</svg>`;
+
+const HAT = `<svg viewBox="0 0 240 130" aria-hidden="true">
+  <path d="M120 6 L196 84 L44 84 Z" fill="#e8c770" stroke="#a6843a" stroke-width="3"/>
+  <ellipse cx="120" cy="88" rx="112" ry="22" fill="#d4ad4f" stroke="#a6843a" stroke-width="3"/>
+  <path d="M60 62 Q120 74 180 62" stroke="#a6843a" stroke-width="3" fill="none"/>
+  <rect x="58" y="92" width="124" height="28" rx="8" fill="#c0392b"/>
+</svg>`;
+
+// ---------- state ----------
+const blank = () => ({ teams: [], scores: {}, picks: {}, rounds: {}, log: [], current: null });
+let state = load();
+let ui = { tab: 'play', unlocked: {}, actor: null };
+let tickHandle = null;
+
+function load() {
+  try {
+    const s = JSON.parse(localStorage.getItem(KEY));
+    if (s && Array.isArray(s.teams)) return s;
+  } catch (e) {}
+  return blank();
+}
+function save() { localStorage.setItem(KEY, JSON.stringify(state)); }
+
+// ---------- helpers ----------
+const uid = () => Math.random().toString(36).slice(2, 10);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const val = id => (document.getElementById(id) || { value: '' }).value;
+const teamById = id => state.teams.find(t => t.id === id);
+const hash = s => {
+  let h = 2166136261;
+  for (const c of 'dojo|' + s) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); }
+  return (h >>> 0).toString(16);
+};
+const fmt = s => {
+  const m = Math.floor(s / 60);
+  return String(m).padStart(2, '0') + ':' + (s % 60).toFixed(1).padStart(4, '0');
+};
+function poolFor(actorId) {
+  const cur = state.current;
+  return state.teams
+    .filter(t => t.id !== actorId)
+    .flatMap(t => t.prompts.filter(p => !p.used && !(cur && cur.pid === p.id))
+      .map(p => ({ id: p.id, text: p.text, owner: t.id })));
+}
+
+// ---------- navigation ----------
+function setTab(tab) { ui.tab = tab; render(); }
+
+function newGame() {
+  if (!confirm('Start a brand new game? This clears all teams, prompts and scores.')) return;
+  state = blank();
+  ui = { tab: 'play', unlocked: {}, actor: null };
+  save(); render();
+}
+
+// ---------- setup ----------
+function createTeam() {
+  const name = val('new-name').trim();
+  const pw = val('new-pw');
+  if (!name || !pw) return alert('Enter a team name and a password.');
+  if (state.teams.length >= MAX_TEAMS) return;
+  if (state.teams.some(t => t.name.toLowerCase() === name.toLowerCase())) return alert('That team name is already taken.');
+  const t = { id: uid(), name, hash: hash(pw), prompts: [] };
+  state.teams.push(t);
+  ui.unlocked[t.id] = true;
+  save(); render();
+}
+
+function unlock(id) {
+  const t = teamById(id);
+  if (hash(val('pw-' + id)) === t.hash) {
+    ui.unlocked[id] = true;
+    render();
+  } else {
+    alert('Wrong password.');
+  }
+}
+
+function lockTeam(id) {
+  delete ui.unlocked[id];
+  render();
+}
+
+function addPrompt(id) {
+  const text = val('prompt-' + id).trim();
+  if (!text) return;
+  teamById(id).prompts.push({ id: uid(), text, used: false });
+  save(); render();
+  setTimeout(() => { const el = document.getElementById('prompt-' + id); if (el) el.focus(); }, 0);
+}
+
+function removePrompt(tid, pid) {
+  const t = teamById(tid);
+  const p = t.prompts.find(x => x.id === pid);
+  if (!p || p.used) return;
+  t.prompts = t.prompts.filter(x => x.id !== pid);
+  save(); render();
+}
+
+function setupView() {
+  let html = '<p class="hint">Each team creates its name and password, then writes its prompts. Lock when you are done and pass the laptop on.</p><div class="grid">';
+  for (let i = 0; i < MAX_TEAMS; i++) {
+    const t = state.teams[i];
+    if (!t) {
+      if (i === state.teams.length) {
+        html += `<div class="card"><h2>Team ${i + 1}</h2>
+          <label for="new-name">Team name</label><input id="new-name" maxlength="30">
+          <label for="new-pw">Set a team password</label><input id="new-pw" type="password">
+          <div class="actions"><button onclick="createTeam()">Create team</button></div></div>`;
+      } else {
+        html += `<div class="card dim"><h2>Team ${i + 1}</h2><p>Waiting for Team ${i}.</p></div>`;
+      }
+      continue;
+    }
+    if (!ui.unlocked[t.id]) {
+      html += `<div class="card"><h2>${esc(t.name)}</h2>
+        <p>${t.prompts.length} prompt(s) saved. Enter the password to see and add prompts.</p>
+        <label for="pw-${t.id}">Password</label>
+        <input id="pw-${t.id}" type="password" onkeydown="if(event.key==='Enter')unlock('${t.id}')">
+        <div class="actions"><button onclick="unlock('${t.id}')">Unlock</button></div></div>`;
+    } else {
+      const items = t.prompts.map(p => `<li class="${p.used ? 'used' : ''}">
+          <span>${esc(p.text)}${p.used ? ' <em>(played)</em>' : ''}</span>
+          ${p.used ? '' : `<button class="x" title="Remove" onclick="removePrompt('${t.id}','${p.id}')">✕</button>`}
+        </li>`).join('') || '<li class="none">No prompts yet.</li>';
+      html += `<div class="card"><h2>${esc(t.name)}</h2>
+        <label for="prompt-${t.id}">Add a prompt</label>
+        <div class="row">
+          <input id="prompt-${t.id}" maxlength="140" placeholder="e.g. Riding a rollercoaster"
+            onkeydown="if(event.key==='Enter')addPrompt('${t.id}')">
+          <button onclick="addPrompt('${t.id}')">Add</button>
+        </div>
+        <ul class="plist">${items}</ul>
+        <div class="actions"><button class="secondary" onclick="lockTeam('${t.id}')">Lock & pass the laptop</button></div></div>`;
+    }
+  }
+  return html + '</div>';
+}
+
+// ---------- play ----------
+function setActor(id) {
+  if (state.current) return;
+  ui.actor = id;
+  render();
+}
+
+function pull() {
+  if (state.current) return;
+  const actor = teamById(ui.actor);
+  const pool = poolFor(actor.id);
+  if (!pool.length) return;
+  const p = pool[Math.floor(Math.random() * pool.length)];
+  state.current = { actor: actor.id, owner: p.owner, pid: p.id, text: p.text, phase: 'pulling', startedAt: null };
+  save(); render();
+  setTimeout(() => {
+    const c = state.current;
+    if (c && c.phase === 'pulling') {
+      c.phase = 'acting';
+      c.startedAt = Date.now();
+      save(); render();
+    }
+  }, 1300);
+}
+
+function result(kind) {
+  const c = state.current;
+  if (!c || c.phase !== 'acting') return;
+  const secs = (Date.now() - c.startedAt) / 1000;
+  const actor = teamById(c.actor);
+  const owner = teamById(c.owner);
+  const prompt = owner.prompts.find(p => p.id === c.pid);
+  state.picks[c.actor] = (state.picks[c.actor] || 0) + 1;
+  if (kind !== 'pass') {
+    prompt.used = true;
+    state.rounds[c.actor] = (state.rounds[c.actor] || 0) + 1;
+    if (kind === 'got') state.scores[c.actor] = (state.scores[c.actor] || 0) + 1;
+  }
+  state.log.unshift({ actor: actor.name, owner: owner.name, text: c.text, result: kind, seconds: secs });
+  state.current = null;
+  save(); render();
+}
+
+function playView() {
+  if (state.teams.length < MAX_TEAMS) {
+    return `<div class="notice"><h2>Not quite ready</h2><p>Both teams need to set up first. Head to the Setup tab.</p></div>`;
+  }
+  if (!ui.actor || !teamById(ui.actor)) ui.actor = state.teams[0].id;
+  const actor = teamById(ui.actor);
+  const cur = state.current;
+  const pool = poolFor(actor.id);
+  const otherNames = state.teams.filter(t => t.id !== actor.id).map(t => esc(t.name)).join(', ');
+
+  const teamButtons = state.teams.map(t =>
+    `<button class="${t.id === actor.id ? 'on' : ''}" ${cur ? 'disabled' : ''} onclick="setActor('${t.id}')">${esc(t.name)}</button>`
+  ).join('');
+
+  let slip;
+  if (!cur) {
+    slip = `<div class="slip empty">Pull a slip from the hat!</div>`;
+  } else if (cur.phase === 'pulling') {
+    slip = `<div class="slip pulling">???</div>`;
+  } else {
+    slip = `<div class="slip reveal">${esc(cur.text)}<small>Written by ${esc(teamById(cur.owner).name)}</small></div>`;
+  }
+
+  let controls;
+  if (!cur) {
+    controls = `<button class="big" ${pool.length ? '' : 'disabled'} onclick="pull()">Pull from the hat</button>
+      <p class="hint">${pool.length ? `${pool.length} slip(s) left in the hat from ${otherNames}.` : `The hat is empty for ${esc(actor.name)}. Add more prompts in Setup.`}</p>`;
+  } else if (cur.phase === 'pulling') {
+    controls = `<button class="big" disabled>Pulling...</button>`;
+  } else {
+    controls = `<div class="actions">
+        <button class="secondary big" onclick="result('got')">Got it! (+1)</button>
+        <button class="danger" onclick="result('missed')">Didn't get it (0)</button>
+        <button class="ghost" onclick="result('pass')">Pass (back in hat)</button>
+      </div>`;
+  }
+
+  const timer = cur && cur.phase === 'acting'
+    ? `<p class="timer" id="timer">${fmt((Date.now() - cur.startedAt) / 1000)}</p>`
+    : `<p class="timer" id="timer" style="opacity:.3">00:00.0</p>`;
+
+  const ninjaClass = cur && cur.phase === 'pulling' ? 'hop' : 'bob';
+
+  return `<div class="play">
+    <div>
+      <div class="stage">
+        <div class="teams"><span style="align-self:center;margin-right:6px">Acting team:</span>${teamButtons}</div>
+        ${slip}
+        <div class="scene">
+          <div class="kage ${ninjaClass}">${NINJA}</div>
+          <div class="hat">${HAT}</div>
+        </div>
+      </div>
+      ${timer}
+    </div>
+    <div class="panel">
+      <div class="card">
+        <h2>${esc(actor.name)} is up</h2>
+        ${controls}
+      </div>
+      <div class="card">
+        <h2>Tally</h2>
+        ${state.teams.map(t => `<div class="stat"><span>${esc(t.name)}</span><span>${state.scores[t.id] || 0} pts · ${state.rounds[t.id] || 0} rounds · ${state.picks[t.id] || 0} picks</span></div>`).join('')}
+      </div>
+    </div>
+  </div>`;
+}
+
+// ---------- scores ----------
+function scoresView() {
+  const teamRows = state.teams.map(t => `<tr>
+      <td>${esc(t.name)}</td>
+      <td>${state.scores[t.id] || 0}</td>
+      <td>${state.rounds[t.id] || 0}</td>
+      <td>${state.picks[t.id] || 0}</td>
+      <td>${t.prompts.length}</td>
+      <td>${t.prompts.filter(p => !p.used).length}</td>
+    </tr>`).join('') || '<tr><td colspan="6">No teams yet.</td></tr>';
+  const logRows = state.log.map(e => `<tr>
+      <td>${esc(e.actor)}</td>
+      <td>${esc(e.text)}</td>
+      <td>${esc(e.owner)}</td>
+      <td>${RESULT_LABEL[e.result]}</td>
+      <td>${e.seconds.toFixed(1)}s</td>
+    </tr>`).join('') || '<tr><td colspan="5">No rounds played yet.</td></tr>';
+  return `<div class="card"><h2>Team totals</h2>
+      <table><tr><th>Team</th><th>Points</th><th>Rounds</th><th>Picks</th><th>Prompts written</th><th>Prompts left</th></tr>${teamRows}</table>
+    </div>
+    <div class="card"><h2>Round log</h2>
+      <table><tr><th>Acting team</th><th>Prompt</th><th>Written by</th><th>Result</th><th>Time</th></tr>${logRows}</table>
+    </div>`;
+}
+
+// ---------- render & timer ----------
+function render() {
+  document.querySelectorAll('nav button[data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === ui.tab));
+  const view = document.getElementById('view');
+  view.innerHTML = ui.tab === 'setup' ? setupView() : ui.tab === 'scores' ? scoresView() : playView();
+  clearInterval(tickHandle);
+  tickHandle = setInterval(() => {
+    const c = state.current;
+    const el = document.getElementById('timer');
+    if (c && c.phase === 'acting' && el) el.textContent = fmt((Date.now() - c.startedAt) / 1000);
+  }, 100);
+}
+
+// On reload mid-pull, finish the reveal right away and start the clock.
+if (state.current && state.current.phase === 'pulling') {
+  state.current.phase = 'acting';
+  state.current.startedAt = Date.now();
+  save();
+}
+render();
+</script>
+</body>
+</html>
